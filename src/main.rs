@@ -50,20 +50,33 @@ fn number(v: &V, k: &str) -> u64 {
     strval(v, k).parse().unwrap_or_default()
 }
 async fn read(c: &Client, t: &V, path: &str) -> Option<V> {
+    request(c, t, path).await.ok().filter(V::is_array)
+}
+fn failure(e: reqwest::Error) -> &'static str {
+    match e.status().map(|s| s.as_u16()) {
+        Some(401 | 403) => "auth",
+        Some(404) => "path",
+        Some(_) => "http",
+        None if e.is_timeout() => "timeout",
+        None if e.is_decode() => "format",
+        _ => "connect",
+    }
+}
+async fn request(c: &Client, t: &V, path: &str) -> Result<V, &'static str> {
     let url = format!("https://{}/rest/{path}", strval(t, "host"));
     c.get(url)
         .basic_auth(
             strval(t, "user"),
-            Some(env::var(strval(t, "password_env")).ok()?),
+            Some(env::var(strval(t, "password_env")).map_err(|_| "auth")?),
         )
         .send()
         .await
-        .ok()?
+        .map_err(failure)?
         .error_for_status()
-        .ok()?
+        .map_err(failure)?
         .json()
         .await
-        .ok()
+        .map_err(failure)
 }
 fn rate(prev: u64, next: u64, dt: f64) -> Option<f64> {
     next.checked_sub(prev)
@@ -97,16 +110,51 @@ impl Monitor {
         let mut v = json!({});
         match strval(t, "kind") {
             "router" => {
-                let r = read(c, t, "system/resource").await?;
+                let r = match request(c, t, "system/resource").await {
+                    Ok(r) => r,
+                    Err(issue) => return Some(json!({"issue":issue})),
+                };
                 let r = r.get(0).unwrap_or(&r);
+                if !r["version"].is_string() {
+                    return Some(json!({"issue":"format"}));
+                }
                 v = json!({"model":r["board-name"],"version":r["version"],"cpu":r["cpu-load"],"uptime":r["uptime"],"free":r["free-memory"],"ms":start.elapsed().as_secs_f64()*1000.});
-                if let Some(list) = read(
-                    c,
-                    t,
-                    "interface?.proplist=name,running,rx-byte,tx-byte,rx-error,tx-error",
-                )
-                .await
-                {
+                let extra = async {
+                    let interfaces = read(
+                        c,
+                        t,
+                        "interface?.proplist=name,running,rx-byte,tx-byte,rx-error,tx-error",
+                    );
+                    let clients = async {
+                        if !tick.is_multiple_of(6) {
+                            return None;
+                        }
+                        let (leases, arp, wifi) = tokio::join!(
+                            read(
+                                c,
+                                t,
+                                "ip/dhcp-server/lease?.proplist=address,mac-address,host-name,status"
+                            ),
+                            read(c, t, "ip/arp?.proplist=address,mac-address,interface"),
+                            read(
+                                c,
+                                t,
+                                "interface/wifi/registration-table?.proplist=mac-address,signal,interface"
+                            )
+                        );
+                        Some(json!({"DHCP":leases,"ARP":arp,"Wi-Fi":wifi}))
+                    };
+                    tokio::join!(interfaces, clients)
+                };
+                // Slow optional tables must not turn a successful resource probe into an outage.
+                let (list, clients) =
+                    tokio::time::timeout_at(start + Duration::from_millis(4500), extra)
+                        .await
+                        .unwrap_or_default();
+                if let Some(clients) = clients {
+                    self.clients = clients;
+                }
+                if let Some(list) = list {
                     if let Some(w) = list.as_array()?.iter().find(|i| i["name"] == t["wan"]) {
                         let (rx, tx) = (number(w, "rx-byte"), number(w, "tx-byte"));
                         let at = Instant::now();
@@ -115,24 +163,12 @@ impl Monitor {
                             v["rx"] = json!(rate(a, rx, dt));
                             v["tx"] = json!(rate(b, tx, dt));
                         }
+                    } else {
+                        v["issue"] = json!("wan");
                     }
                     v["interfaces"] = list;
-                }
-                if tick.is_multiple_of(6) {
-                    let (leases, arp, wifi) = tokio::join!(
-                        read(
-                            c,
-                            t,
-                            "ip/dhcp-server/lease?.proplist=address,mac-address,host-name,status"
-                        ),
-                        read(c, t, "ip/arp?.proplist=address,mac-address,interface"),
-                        read(
-                            c,
-                            t,
-                            "interface/wifi/registration-table?.proplist=mac-address,signal,interface"
-                        )
-                    );
-                    self.clients = json!({"DHCP":leases,"ARP":arp,"Wi-Fi":wifi});
+                } else {
+                    v["issue"] = json!("interfaces");
                 }
                 v["clients"] = self.clients.clone();
                 return Some(v);
@@ -178,10 +214,9 @@ async fn watch(db: SqlitePool, c: Client, t: V) -> sqlx::Result<()> {
         let at = now();
         let result = timeout(Duration::from_secs(5), m.sample(&c, &t, tick))
             .await
-            .ok()
-            .flatten();
-        let ok = result.is_some();
+            .unwrap_or_else(|_| Some(json!({"issue":"timeout"})));
         let mut data = result.unwrap_or(json!({}));
+        let ok = data["ms"].is_number();
         let clients = data["clients"].take();
         if m.count == 0 {
             first = at

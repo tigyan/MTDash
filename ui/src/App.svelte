@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Setup from "./Setup.svelte";
   import "@fontsource-variable/manrope";
   import { onMount } from "svelte";
   import {
@@ -14,6 +15,7 @@
     Monitor,
     Search,
     Radio,
+    Settings,
   } from "@lucide/svelte";
   import * as E from "echarts";
   let en = $state(false),
@@ -48,6 +50,7 @@
     tr("Сеть", "Network"),
     tr("Устройства", "Devices"),
     tr("События", "Events"),
+    tr("Настройка", "Setup"),
   ]);
   let epoch = Math.floor(Date.now() / 1000);
   function demo() {
@@ -240,6 +243,39 @@
       ? values.reduce((sum, v) => sum + v, 0) / values.length
       : null;
   }
+  function hint(code: string) {
+    const tips: Record<string, string> = {
+      auth: tr(
+        "Проверьте логин, пароль, права read и rest-api и разрешённые адреса.",
+        "Check credentials, read and rest-api permissions and allowed addresses.",
+      ),
+      path: tr(
+        "REST не найден. Проверьте версию RouterOS и порт www-ssl.",
+        "REST not found. Check RouterOS version and www-ssl port.",
+      ),
+      connect: tr(
+        "Проверьте адрес, доступность www-ssl и сертификат TLS.",
+        "Check host, www-ssl availability and TLS certificate.",
+      ),
+      timeout: tr("Истекло время проверки.", "Probe timed out."),
+      wan: tr(
+        "Интерфейс WAN не найден. Сверьте имя в разделе Сеть.",
+        "WAN interface not found. Check its name under Network.",
+      ),
+      interfaces: tr(
+        "Не удалось прочитать интерфейсы.",
+        "Could not read interfaces.",
+      ),
+      format: tr(
+        "Получен неожиданный ответ RouterOS.",
+        "Unexpected RouterOS response.",
+      ),
+    };
+    return (
+      tips[code] ??
+      tr("Ошибка HTTP при запросе RouterOS.", "RouterOS HTTP error.")
+    );
+  }
   function select(k: string) {
     name = k;
     page = 0;
@@ -251,7 +287,9 @@
   <aside>
     <strong><Activity color="#499eff" size={30} />MTDash</strong>
     {#each pages as label, i}
-      {const Icon = $derived([LayoutDashboard, Network, Monitor, History][i])}
+      {const Icon = $derived(
+        [LayoutDashboard, Network, Monitor, History, Settings][i],
+      )}
       <button class={{ active: page === i }} onclick={() => (page = i)}>
         <Icon size={19} />{label}
       </button>
@@ -281,6 +319,13 @@
         </button>
       </form>
     {:else if d}
+      <div hidden={page !== 4}><Setup {en} /></div>
+      {#if page < 2}
+        {#each Object.keys(d.nodes) as k}
+          {const issue = $derived(d.nodes[k].issue)}
+          {#if issue}<p class="bad"><b>{k}</b> · {hint(issue)}</p>{/if}
+        {/each}
+      {/if}
       {#if page < 2}
         <h2>{tr("Состояние сети", "Network health")}</h2>
         {#if page === 1}<p>

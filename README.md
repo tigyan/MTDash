@@ -41,3 +41,9 @@ Three failed samples open an incident and two successful ones close it. Click an
 Build for your CPU using e.g. `docker buildx build --platform linux/arm64 -t mtdash --output type=docker,dest=/tmp/mtdash.tar .`. Follow the [container guide](https://manual.mikrotik.com/docs/containers/) for device mode, package, isolated VETH, routing and image import. Mount external storage at /data writable by UID 10001 and config at /config. Supply the same environment variables through container settings. Restrict TCP 8787 to a trusted TLS proxy. Increase seconds per target to 30 or more to reduce writes. Hardware support and image compatibility have not been verified. A separate server can observe router reboots.
 
 MIT. Independent project, unaffiliated with MikroTik.
+
+### Setup wizard
+
+Open **Setup** in demo mode to create a fresh targets.json locally, including multiple routers and optional TCP, DNS and HTTPS targets. Review validates the form only. The wizard never requests passwords or writes server files. Back up your existing configuration before replacing it and follow the on-screen Compose instructions. Check Network after restart for connection diagnostics.
+
+Run `cargo build --locked && python3 tests/router.py` after building the UI to test a local HTTPS RouterOS fixture with Python 3 and OpenSSL.
