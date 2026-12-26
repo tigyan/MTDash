@@ -34,7 +34,7 @@ openssl rand -hex 32
 
 ## Behavior and limits
 
-Three failed samples open an incident and two successful ones close it. Click an event to inspect the surrounding hour. The graph shows historical averages while headline speeds show current values. Success percentage counts recorded attempts only. Downtime during collector restarts is unknown. Raw samples are kept for 30 days, closed incidents for 365 days. The UI lists the last 200 events. Removed targets may retain their last snapshot. SQLite contains LAN identifiers. Protect the volume. Telegram retries queued messages after reconnecting.
+Three failed samples open an incident and two successful ones close it. Click an event to inspect the surrounding hour. The graph shows historical averages with historical headline averages in incident mode. Select a row in the incident comparison to switch targets without losing the time window. The network diagram represents probe paths from MTDash, not physical cabling. Success percentage counts recorded attempts only. Downtime during collector restarts is unknown. Raw samples are kept for 30 days, closed incidents for 365 days. The UI lists the last 200 events. Removed targets may retain their last snapshot. SQLite contains LAN identifiers. Protect the volume. Telegram retries queued messages after reconnecting.
 
 ## RouterOS container (experimental)
 

@@ -308,6 +308,7 @@ async fn fetch(db: &SqlitePool, q: HashMap<String, String>) -> sqlx::Result<V> {
     }
     let name = q
         .get("name")
+        .filter(|s| !s.is_empty())
         .cloned()
         .or_else(|| nodes.keys().next().cloned())
         .unwrap_or_default();
@@ -325,7 +326,35 @@ async fn fetch(db: &SqlitePool, q: HashMap<String, String>) -> sqlx::Result<V> {
                 ])
             })
             .collect();
-    Ok(json!({"nodes":nodes,"name":name,"history":history,"events":events}))
+    let mut evidence = serde_json::Map::new();
+    if let Some(at) = q
+        .get("at")
+        .and_then(|v| v.parse::<i64>().ok())
+        .filter(|v| *v > 0 && *v <= now())
+    {
+        for target in nodes.keys() {
+            evidence.insert(target.clone(), window(db, target, at).await?);
+        }
+    }
+    Ok(json!({"evidence":evidence,"nodes":nodes,"name":name,"history":history,"events":events}))
+}
+// Three one-minute windows relative to the first failed measurement.
+async fn window(db: &SqlitePool, name: &str, at: i64) -> sqlx::Result<V> {
+    let mut bins = json!([null, null, null]);
+    let rows = sqlx::query(
+        "SELECT (at-?)/60 AS bucket, count(ms), count(*), avg(ms)
+ FROM samples WHERE name=? AND at>=? AND at<? GROUP BY bucket",
+    )
+    .bind(at - 60)
+    .bind(name)
+    .bind(at - 60)
+    .bind(at + 120)
+    .fetch_all(db)
+    .await?;
+    for r in rows {
+        bins[r.get::<i64, _>(0) as usize] = json!({"ok":r.get::<i64,_>(1),"total":r.get::<i64,_>(2),"ms":r.get::<Option<f64>,_>(3)});
+    }
+    Ok(bins)
 }
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -412,6 +441,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn incident_windows_distinguish_gaps_from_failures() -> sqlx::Result<()> {
+        let db = SqlitePool::connect("sqlite::memory:").await?;
+        sqlx::raw_sql("create table samples(name text,at integer,ms real);
+insert into samples values ('a',40,4),('a',99,6),('a',100,null),('a',159,10),('a',220,8),('b',160,10);").execute(&db).await?;
+        let bins = window(&db, "a", 100).await?;
+        assert_eq!(
+            bins,
+            json!([{"ok":2,"total":2,"ms":5.0},{"ok":1,"total":2,"ms":10.0},null])
+        );
+        Ok(())
+    }
     use super::*;
     #[test]
     fn reset() {

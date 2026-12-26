@@ -21,6 +21,7 @@
     page = $state(0),
     span = $state(3600),
     end = $state(0),
+    at = $state(0),
     name = $state(""),
     key = $state(""),
     locked = $state(false),
@@ -104,7 +105,34 @@
         1,
       ];
     });
-    return { nodes, history, name: selected, events, demo: true };
+    const evidence = Object.fromEntries(
+      Object.keys(nodes).map((k) => [
+        k,
+        [-60, 0, 60].map((offset) => {
+          const total = 12;
+          let ok = 0;
+          for (let i = 0; i < total; i++) {
+            const t = at + offset + i * 5;
+            if (
+              !events.some(
+                ([key, start, stop]) =>
+                  key === k && t >= Number(start) && t < Number(stop),
+              )
+            )
+              ok++;
+          }
+          return { ok, total, ms: ok ? nodes[k].ms : null };
+        }),
+      ]),
+    );
+    return {
+      nodes,
+      history,
+      evidence: at ? evidence : null,
+      name: selected,
+      events,
+      demo: true,
+    };
   }
   async function load() {
     const id = ++seq;
@@ -114,6 +142,7 @@
           new URLSearchParams({
             name,
             span: String(span),
+            at: String(at),
             ...(end ? { end: String(end) } : {}),
           }),
         { headers: { Authorization: "Bearer " + key } },
@@ -205,6 +234,12 @@
       c.dispose();
     };
   });
+  function mean(column: number) {
+    const values = h.map((row) => row[column]).filter((v) => v != null);
+    return values.length
+      ? values.reduce((sum, v) => sum + v, 0) / values.length
+      : null;
+  }
   function select(k: string) {
     name = k;
     page = 0;
@@ -248,33 +283,71 @@
     {:else if d}
       {#if page < 2}
         <h2>{tr("Состояние сети", "Network health")}</h2>
-        <div class="nodes">
-          {#each Object.keys(d.nodes) as k}
-            {const v = $derived(d.nodes[k])}
-            {const Icon = $derived(
-              v.kind === "router"
-                ? Router
-                : v.kind === "dns"
-                  ? Radio
-                  : k === "NAS"
-                    ? Server
-                    : Globe,
+        {#if page === 1}<p>
+            {tr(
+              "Линии показывают проверки с сервера MTDash. Выберите цель для просмотра истории.",
+              "Lines show probes from MTDash. Select a target to see its history.",
             )}
-            {const stale = $derived(
-              !d.demo && Date.now() / 1000 - v.time > v.seconds * 2 + 5,
+          </p>{/if}
+        <div class={{ map: page === 1 }}>
+          {#if page === 1}<strong><Server /> MTDash</strong>{/if}
+          <div class="nodes">
+            {#each Object.keys(d.nodes) as k}
+              {const v = $derived(d.nodes[k])}
+              {const Icon = $derived(
+                v.kind === "router"
+                  ? Router
+                  : v.kind === "dns"
+                    ? Radio
+                    : k === "NAS"
+                      ? Server
+                      : Globe,
+              )}
+              {const stale = $derived(
+                !d.demo && Date.now() / 1000 - v.time > v.seconds * 2 + 5,
+              )}
+              <button class={{ active: name === k }} onclick={() => select(k)}>
+                <Icon size={24} />
+                <div>
+                  <b>{k}</b><br /><span
+                    class={{ bad: v.down || stale || v.ms == null }}
+                  >
+                    {stale ? "—" : v.down ? "Offline" : fmt(v.ms) + " ms"}
+                  </span>
+                </div>
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
+      {#if page === 0 && at && d.evidence}
+        <section>
+          <h2>{tr("Начало сбоя", "Incident onset")} · {time(at)}</h2>
+          <p>
+            {tr(
+              "Успешные проверки / всего за минуту. Прочерк означает отсутствие данных.",
+              "Successful checks / attempts per minute. A dash means no data.",
             )}
-            <button class={{ active: name === k }} onclick={() => select(k)}>
-              <Icon size={24} />
-              <div>
-                <b>{k}</b><br /><span
-                  class={{ bad: v.down || stale || v.ms == null }}
-                >
-                  {stale ? "—" : v.down ? "Offline" : fmt(v.ms) + " ms"}
-                </span>
-              </div>
+          </p>
+          <div class="bins">
+            <small>{tr("Цель", "Target")}</small><small>−60 … 0 s</small><small>
+              0 … 60 s
+            </small><small>60 … 120 s</small>
+          </div>
+          {#each Object.keys(d.evidence) as k}
+            <button
+              class={["bins", { active: k === name }]}
+              onclick={() => select(k)}
+            >
+              <b>{k}</b>
+              {#each d.evidence[k] as bin}
+                {#if bin}<span class={{ miss: bin.ok < bin.total }}>
+                    {bin.ok}/{bin.total}<small>{fmt(bin.ms)} ms</small>
+                  </span>{:else}<span>—</span>{/if}
+              {/each}
             </button>
           {/each}
-        </div>
+        </section>
       {/if}
       {#if page === 0}
         <section>
@@ -297,13 +370,20 @@
               class="active"
               onclick={() => {
                 end = 0;
+                at = 0;
                 load();
               }}
             >
-              {time(end)} × {tr("Вернуться к текущему времени", "Back to live")}
+              × {tr("Вернуться к текущему времени", "Back to live")}
             </button>{/if}
+          {#if at}<p>
+              {tr(
+                "Средние значения по точкам графика",
+                "Averages across chart points",
+              )}
+            </p>{/if}
           <div class="metrics">
-            {#each [[tr("Приём", "Download"), n.rx, "Mbps", "#499eff"], [tr("Отдача", "Upload"), n.tx, "Mbps", "#23c9b0"], [tr("Задержка", "Latency"), n.ms, "ms", "#ad98fc"], [tr("Успешные проверки", "Successful probes"), totals[1] ? (100 * totals[0]) / totals[1] : null, "%", ""]] as m, i}
+            {#each [[tr("Приём", "Download"), at ? mean(2) : n.rx, "Mbps", "#499eff"], [tr("Отдача", "Upload"), at ? mean(3) : n.tx, "Mbps", "#23c9b0"], [tr("Задержка", "Latency"), at ? mean(1) : n.ms, "ms", "#ad98fc"], [tr("Успешные проверки", "Successful probes"), totals[1] ? (100 * totals[0]) / totals[1] : null, "%", ""]] as m, i}
               {#if i > 1 || n.kind === "router"}<div>
                   <span style:color={m[3]}>{m[0]}</span><strong>
                     {fmt(m[1])} <small>{m[2]}</small>
@@ -355,7 +435,9 @@
             class="event"
             onclick={() => {
               span = 3600;
-              end = e[1] + 1800;
+              d.evidence = null;
+              at = e[1];
+              end = at + 1800;
               select(e[0]);
             }}
           >

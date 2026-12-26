@@ -207,3 +207,73 @@ section {
     padding: 6px;
   }
 }
+.map {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  align-items: center;
+  padding: 20px 0;
+}
+.map strong {
+  font-size: 16px;
+  justify-content: center;
+  gap: 6px;
+}
+.map strong:after,
+.map button:before {
+  content: "";
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+}
+.map .nodes {
+  display: grid;
+  border-left: 2px solid var(--line);
+  padding-left: 34px;
+}
+.map button {
+  position: relative;
+}
+.map button:before {
+  position: absolute;
+  width: 34px;
+  left: -35px;
+}
+.bins {
+  display: grid;
+  grid-template-columns: 1.35fr repeat(3, 1fr);
+  gap: 5px;
+  text-align: center;
+  width: 100%;
+  padding: 5px 0;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.bins span {
+  background: #23c9b01a;
+  color: #19ad96;
+  border-radius: 6px;
+  padding: 7px 0;
+}
+.bins .miss {
+  background: #f4707820;
+  color: #ee6574;
+}
+.bins small {
+  display: block;
+  font-size: 11px;
+}
+@media (max-width: 600px) {
+  .bins {
+    font-size: 11px;
+  }
+  .map strong {
+    font-size: 12px;
+  }
+  .map .nodes {
+    padding-left: 16px;
+  }
+  .map button:before {
+    width: 16px;
+    left: -17px;
+  }
+}
