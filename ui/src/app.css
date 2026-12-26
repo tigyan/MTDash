@@ -1,0 +1,209 @@
+* {
+  box-sizing: border-box;
+}
+.shell {
+  --bg: #101722;
+  --panel: #182231;
+  --line: #29374a;
+  --fg: #e6edf5;
+  --dim: #98aac1;
+  --blue: #69b5ff;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    500 14px "Manrope Variable",
+    sans-serif;
+  min-height: 100vh;
+  display: flex;
+  font-variant-numeric: tabular-nums;
+}
+.light {
+  --bg: #eff4fa;
+  --panel: white;
+  --line: #dde5ef;
+  --fg: #13223a;
+  --dim: #526881;
+  --blue: #1466bb;
+}
+aside {
+  padding: 28px 16px;
+  width: 220px;
+  border-right: 1px solid var(--line);
+}
+strong,
+header,
+button,
+.row,
+.metrics,
+.nodes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+strong {
+  font-size: 24px;
+  letter-spacing: -0.7px;
+}
+aside strong {
+  margin: 0 10px 38px;
+}
+button,
+input {
+  background: transparent;
+  color: var(--dim);
+  border: none;
+  font: inherit;
+  border-radius: 9px;
+  padding: 9px;
+  cursor: pointer;
+}
+input {
+  border: 1px solid var(--line);
+}
+button:hover,
+.active {
+  color: var(--blue);
+  background: #499eff1a;
+}
+aside button {
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 13px;
+  font-weight: 650;
+}
+main {
+  width: min(1220px, calc(100% - 220px));
+  margin: 0 auto;
+  padding: 24px 4% 60px;
+}
+header {
+  gap: 4px;
+}
+h1 {
+  font-size: 26px;
+  margin: 0 12px 0 0;
+}
+h2 {
+  font-size: 17px;
+  margin: 26px 0 15px;
+}
+header h2 {
+  margin: 0;
+}
+.grow {
+  flex: 1;
+}
+small,
+p,
+.metrics {
+  color: var(--dim);
+}
+small {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.nodes {
+  gap: 10px;
+}
+.nodes button {
+  background: var(--panel);
+  flex: 1;
+  min-width: 145px;
+  border: 1px solid var(--line);
+  padding: 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.nodes button:hover,
+.nodes .active {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.nodes span {
+  color: #23ba9a;
+  font-size: 13px;
+}
+.bad {
+  color: #f47078 !important;
+}
+b,
+.metrics strong {
+  color: var(--fg);
+}
+section {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 16px;
+  margin: 22px 0;
+  padding: 20px 24px;
+}
+.metrics {
+  margin: 24px 0;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.metrics strong {
+  margin-top: 5px;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 28px;
+}
+.chart {
+  height: clamp(235px, 31vh, 380px);
+}
+.row,
+.event {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 6px;
+  width: 100%;
+  gap: 20px;
+}
+.row div {
+  flex: 1;
+}
+@media (max-width: 800px) {
+  .shell {
+    display: block;
+  }
+  aside {
+    width: 100%;
+    display: flex;
+    padding: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  aside strong {
+    display: none;
+  }
+  aside button {
+    font-size: 11px;
+    flex-direction: column;
+    gap: 5px;
+    padding: 6px 0;
+    margin: 0;
+  }
+  main {
+    width: 100%;
+    padding: 16px;
+  }
+  .metrics div {
+    width: 46%;
+  }
+  .metrics strong {
+    font-size: 21px;
+  }
+  section {
+    padding: 12px;
+  }
+  .event {
+    gap: 8px;
+    font-size: 12px;
+  }
+  .nodes button {
+    min-width: 130px;
+    padding: 11px;
+  }
+  header button {
+    padding: 6px;
+  }
+}

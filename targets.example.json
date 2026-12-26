@@ -1,0 +1,8 @@
+[
+  {"name":"MikroTik","kind":"router","host":"router.home.arpa","wan":"ether1","user":"mtdash","password_env":"ROUTER_PASSWORD"},
+  {"name":"Cloudflare","kind":"tcp","host":"1.1.1.1:443"},
+  {"name":"Google","kind":"tcp","host":"8.8.8.8:53"},
+  {"name":"DNS","kind":"dns","host":"example.org","seconds":30},
+  {"name":"Web","kind":"https","host":"example.org","seconds":30},
+  {"name":"NAS","kind":"tcp","host":"192.168.88.10:443","seconds":10}
+]

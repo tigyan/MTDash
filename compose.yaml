@@ -1,0 +1,14 @@
+services:
+  mtdash:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/data
+      - ./config:/config:ro
+volumes:
+  data:

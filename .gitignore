@@ -1,0 +1,7 @@
+/target
+*.db*
+.env
+targets.json
+*.pem
+.DS_Store
+/config/
