@@ -13,6 +13,7 @@
       seconds: kind === "dns" ? 30 : 5,
       user: "mtdash",
       wan: "ether1",
+      flows: false,
       password_env: id === 1 ? "ROUTER_PASSWORD" : "ROUTER_" + id + "_PASSWORD",
     };
   }
@@ -27,6 +28,7 @@
       ...(t.kind === "router"
         ? {
             wan: t.wan.trim(),
+            flows: t.flows,
             user: t.user.trim(),
             password_env: t.password_env,
           }
@@ -118,6 +120,20 @@
               {tr("Пользователь", "User")}<input bind:value={t.user} />
             </label>
             <label>WAN<input bind:value={t.wan} /></label>
+            <label>
+              <input
+                type="checkbox"
+                style="display:inline;width:auto"
+                bind:checked={t.flows}
+              />
+              {tr("Соединения IPv4", "IPv4 connections")}
+              <small>
+                {tr(
+                  "Адреса и скорости в памяти, опрос каждые 10 с",
+                  "In-memory addresses and rates, polled every 10 s",
+                )}
+              </small>
+            </label>
             <small>
               {tr("Переменная пароля", "Password variable")}<br
               />{t.password_env}

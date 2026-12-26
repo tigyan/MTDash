@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Traffic from "./Traffic.svelte";
   import Setup from "./Setup.svelte";
   import "@fontsource-variable/manrope";
   import { onMount } from "svelte";
@@ -16,6 +17,7 @@
     Search,
     Radio,
     Settings,
+    ArrowRightLeft,
   } from "@lucide/svelte";
   import * as E from "echarts";
   let en = $state(false),
@@ -51,6 +53,7 @@
     tr("Устройства", "Devices"),
     tr("События", "Events"),
     tr("Настройка", "Setup"),
+    tr("Трафик", "Traffic"),
   ]);
   let epoch = Math.floor(Date.now() / 1000);
   function demo() {
@@ -286,9 +289,12 @@
 <div class={["shell", { light }]}>
   <aside>
     <strong><Activity color="#499eff" size={30} />MTDash</strong>
-    {#each pages as label, i}
+    {#each [0, 5, 1, 2, 3, 4] as i}
+      {const label = $derived(pages[i])}
       {const Icon = $derived(
-        [LayoutDashboard, Network, Monitor, History, Settings][i],
+        [LayoutDashboard, Network, Monitor, History, Settings, ArrowRightLeft][
+          i
+        ],
       )}
       <button class={{ active: page === i }} onclick={() => (page = i)}>
         <Icon size={19} />{label}
@@ -319,6 +325,7 @@
         </button>
       </form>
     {:else if d}
+      {#if page === 5}<Traffic {en} data={d} token={key} />{/if}
       <div hidden={page !== 4}><Setup {en} /></div>
       {#if page < 2}
         {#each Object.keys(d.nodes) as k}
@@ -327,7 +334,16 @@
         {/each}
       {/if}
       {#if page < 2}
-        <h2>{tr("Состояние сети", "Network health")}</h2>
+        <header>
+          <h2>{tr("Состояние сети", "Network health")}</h2>
+          <div class="grow"></div>
+          <button class="active" onclick={() => (page = 5)}>
+            <ArrowRightLeft size={16} />{tr(
+              "Куда идёт трафик",
+              "Traffic destinations",
+            )}
+          </button>
+        </header>
         {#if page === 1}<p>
             {tr(
               "Линии показывают проверки с сервера MTDash. Выберите цель для просмотра истории.",

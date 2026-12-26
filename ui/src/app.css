@@ -169,6 +169,7 @@ section {
   aside {
     width: 100%;
     display: flex;
+    overflow-x: auto;
     padding: 8px;
     border-bottom: 1px solid var(--line);
   }
@@ -176,6 +177,7 @@ section {
     display: none;
   }
   aside button {
+    min-width: 64px;
     font-size: 11px;
     flex-direction: column;
     gap: 5px;

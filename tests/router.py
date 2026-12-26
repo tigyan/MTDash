@@ -21,6 +21,9 @@ class Router(BaseHTTPRequestHandler):
             data = [{"version": "7.19", "board-name": "Fixture"}]
         elif self.path.startswith("/rest/interface?"):
             data = [{"name": "ether1", "rx-byte": "100", "tx-byte": "200"}]
+        elif self.path.startswith("/rest/ip/firewall/connection?"):
+            data = [{"src-address":"10.0.0.2:30000", "dst-address":"203.0.113.1:443",
+                     "protocol":"tcp", "orig-rate":"100", "repl-rate":"1200"}]
         self.send_response(200)
         self.send_header("Content-Length", str(len(json.dumps(data).encode())))
         self.end_headers()
@@ -43,7 +46,7 @@ def check(folder):
     config = folder / "targets.json"
     config.write_text(json.dumps([
         dict(name=name, kind="router", host=f"127.0.0.1:{server.server_port}",
-             user=user, wan=wan, password_env="TEST_PASSWORD")
+             user=user, wan=wan, flows=name=="valid", password_env="TEST_PASSWORD")
         for name, user, wan in [("valid", "test", "ether1"), ("wan", "test", "ether2"),
                                 ("denied", "invalid", "ether1")]
     ]))
@@ -64,6 +67,16 @@ def check(folder):
             assert nodes["valid"].get("model") == "Fixture", nodes
             assert nodes["wan"]["issue"] == "wan" and nodes["wan"]["ms"] >= 0
             assert nodes["denied"]["issue"] == "auth" and "ms" not in nodes["denied"]
+            req = Request(url + "/api/dashboard?flows=1", headers={"Authorization":"Bearer "+token})
+            for _ in range(50):
+                with urlopen(req, timeout=2) as res:
+                    flows = json.load(res)["flows"]
+                if flows:
+                    break
+                time.sleep(.1)
+            assert set(flows) == {"valid"}, flows
+            item = flows["valid"]["items"][0]
+            assert item["dst"] == "203.0.113.1" and item["back"] == 1200
             print("HTTPS RouterOS fixture passed")
         finally:
             app.terminate()

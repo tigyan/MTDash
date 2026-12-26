@@ -1,3 +1,4 @@
+mod flows;
 use axum::{
     Json, Router,
     extract::{Query, State},
@@ -301,6 +302,7 @@ async fn notify(db: SqlitePool, c: Client, token: String, chat: String) -> sqlx:
 }
 #[derive(Clone)]
 struct App {
+    flows: flows::Cache,
     db: SqlitePool,
     key: Option<String>,
 }
@@ -317,6 +319,9 @@ async fn dashboard(
         }
     } else {
         return Ok(Json(json!({"demo":true})));
+    }
+    if q.contains_key("flows") {
+        return Ok(Json(json!({"flows":*app.flows.read().unwrap()})));
     }
     fetch(&app.db, q)
         .await
@@ -404,6 +409,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         SqlitePool::connect(&env::var("DATABASE_URL").unwrap_or("sqlite://mt.db?mode=rwc".into()))
             .await?;
     sqlx::raw_sql("create table if not exists samples(name text,at integer,ms real,rx real,tx real);create index if not exists timeline on samples(name,at);create table if not exists latest(name text primary key,data text);create table if not exists incidents(name text,start integer,finish integer);create table if not exists queue(msg text);").execute(&db).await?;
+    let flows = flows::Cache::default();
     if let Some(file) = cfg {
         let targets: Vec<V> = serde_json::from_slice(&std::fs::read(file)?)?;
         let mut builder = Client::builder()
@@ -423,6 +429,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             match strval(&t, "kind") {
                 "router" => {
                     env::var(strval(&t, "password_env"))?;
+                    if t["flows"] == true {
+                        tokio::spawn(flows::poll(c.clone(), t.clone(), flows.clone()));
+                    }
                 }
                 "tcp" | "dns" | "https" => {}
                 _ => panic!("invalid kind"),
@@ -469,7 +478,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Router::new()
             .route("/api/dashboard", get(dashboard))
             .fallback(asset)
-            .with_state(App { db, key }),
+            .with_state(App { db, key, flows }),
     )
     .await?;
     Ok(())

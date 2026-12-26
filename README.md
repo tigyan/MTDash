@@ -47,3 +47,11 @@ MIT. Independent project, unaffiliated with MikroTik.
 Open **Setup** in demo mode to create a fresh targets.json locally, including multiple routers and optional TCP, DNS and HTTPS targets. Review validates the form only. The wizard never requests passwords or writes server files. Back up your existing configuration before replacing it and follow the on-screen Compose instructions. Check Network after restart for connection diagnostics.
 
 Run `cargo build --locked && python3 tests/router.py` after building the UI to test a local HTTPS RouterOS fixture with Python 3 and OpenSSL.
+
+### Live traffic map
+
+![Demo traffic map](docs/traffic.png)
+
+Select **Traffic**. Enable **IPv4 connections** per router in Setup or set `"flows": true` and restart. Opt-in polling reads the RouterOS IPv4 connection table every ten seconds. Monitor router load. Snapshots stay in memory and are visible to authenticated dashboard users. The table shows up to 100 active groups. The diagram shows eight leading endpoint pairs. Select either endpoint to filter, or compare original and reply rates. The largest increase compares consecutive complete snapshots.
+
+These are connection endpoints, not traceroute hops or verified website identities. Demo service names are synthetic. Short-lived or untracked connections may be absent.
